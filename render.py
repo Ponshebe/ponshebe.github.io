@@ -5,11 +5,14 @@
 
 - 日曜・祝日は赤、土曜は青緑、平日は灰色（オーナーの Canva の配色に合わせる）
 - 休みの日は赤い丸で囲む
+- イベントの日は、数字の右上に緑の☆（休みでイベントの日は、赤い丸と☆の両方。2026-12-05 HP発_067）
+- イベントのある月だけ、下の説明に「☆はイベント」を足す
 - 祝日は日本の祝日を自動で判定する
 """
 import argparse
 import calendar
 import datetime as dt
+import math
 
 import holidays
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
@@ -24,6 +27,7 @@ TEAL = (47, 143, 143)
 GRAY = (74, 74, 74)
 WHITE = (255, 255, 255)
 PANEL_BORDER = (155, 127, 176)
+GREEN = (58, 154, 28)  # 営業日のページの見出しの緑（#3a9a1c）と同じ
 
 COL_X = [170, 292, 415, 538, 661, 784, 907]  # 日〜土の中心
 
@@ -35,6 +39,16 @@ def font(path, size):
 def center_text(d, xy, text, f, fill):
     x, y = xy
     d.text((x, y), text, font=f, fill=fill, anchor="mm")
+
+
+def star(d, cx, cy, r, fill=GREEN):
+    """塗りつぶした五つの角の星。白いふちで、背景や赤い丸の上でも見えるようにする。"""
+    pts = []
+    for i in range(10):
+        a = -math.pi / 2 + i * math.pi / 5
+        rr = r if i % 2 == 0 else r * 0.45
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    d.polygon(pts, fill=fill, outline=WHITE, width=3)
 
 
 def make_background(bg_path):
@@ -55,7 +69,8 @@ def make_background(bg_path):
     return im
 
 
-def render(year, month, closed, bg_path=None, out="out.png"):
+def render(year, month, closed, bg_path=None, out="out.png", events=None):
+    events = set(events or ())
     jp_hol = holidays.Japan(years=year)
     base = make_background(bg_path).convert("RGBA")
 
@@ -111,11 +126,22 @@ def render(year, month, closed, bg_path=None, out="out.png"):
             if day in closed:
                 rad = 44
                 d.ellipse((COL_X[c] - rad, y - rad, COL_X[c] + rad, y + rad), outline=RED, width=4)
+            if day in events:
+                star(d, COL_X[c] + 42, y - 24, 20)
 
-    # 凡例
-    lx, ly = 510, 958
-    d.ellipse((lx - 30, ly - 30, lx + 30, ly + 30), outline=RED, width=4)
-    d.text((lx + 42, ly), "は休みます", font=font(FONT_DEMI, 60), fill=GRAY, anchor="lm")
+    # 凡例（イベントのある月だけ「☆はイベント」を足す）
+    if events:
+        f_leg = font(FONT_DEMI, 46)
+        lx, ly = 250, 962
+        d.ellipse((lx - 26, ly - 26, lx + 26, ly + 26), outline=RED, width=4)
+        d.text((lx + 36, ly), "は休みます", font=f_leg, fill=GRAY, anchor="lm")
+        sx = 640
+        star(d, sx, ly - 2, 26)
+        d.text((sx + 36, ly), "はイベント", font=f_leg, fill=GRAY, anchor="lm")
+    else:
+        lx, ly = 510, 958
+        d.ellipse((lx - 30, ly - 30, lx + 30, ly + 30), outline=RED, width=4)
+        d.text((lx + 42, ly), "は休みます", font=font(FONT_DEMI, 60), fill=GRAY, anchor="lm")
 
     img.convert("RGB").save(out, quality=92)
     return out
@@ -126,8 +152,10 @@ if __name__ == "__main__":
     ap.add_argument("year", type=int)
     ap.add_argument("month", type=int)
     ap.add_argument("--closed", default="")
+    ap.add_argument("--events", default="")
     ap.add_argument("--bg")
     ap.add_argument("--out", default="out.png")
     a = ap.parse_args()
     closed = {int(x) for x in a.closed.split(",") if x}
-    print(render(a.year, a.month, closed, a.bg, a.out))
+    events = {int(x) for x in a.events.split(",") if x}
+    print(render(a.year, a.month, closed, a.bg, a.out, events))
