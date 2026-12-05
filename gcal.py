@@ -2,6 +2,7 @@
 
 - 読むのは、Secrets の GCAL_ICS_URL に入った 1 つのカレンダーだけ（予約カレンダーは読まない）。
 - アドレスは秘密なので、表示・保存・送信しない。失敗したときも、アドレスを含む文は出さない。
+- 名前の頭が【予約】の予定（HP が書く予約の数）は読んだらすぐ捨てる。休み・☆・days.json・絵・知らせ・比べ・ログのどれにも出さない（HP発_069）。
 - 予定の名前に「休」が入っていれば休み。それ以外はイベント（2026-12-05 HP発_067）。
 - 時刻つきの予定は日本時間の日付で数える。翌朝6時までに終わる予定（例 21:00〜翌1:00）は始まった日だけ。
 - 毎週の繰り返し・1 回だけ消した日（EXDATE）・動かした日（RECURRENCE-ID）は recurring_ical_events が正しく扱う。
@@ -32,6 +33,14 @@ def fetch_ics():
     if b"BEGIN:VCALENDAR" not in r.content[:2000]:
         raise CalendarUnavailable("カレンダーの形ではありませんでした")
     return r.content
+
+
+RESERVATION_MARK = "【予約】"
+
+
+def is_reservation(name):
+    """HP が営業日カレンダーに書く予約の数の予定か。前後の空白を取ってから頭を比べる。"""
+    return str(name or "").strip().startswith(RESERVATION_MARK)
 
 
 def _to_jst_date(v, is_end=False):
@@ -65,7 +74,10 @@ def classify(ics_bytes, start, end):
     for ev in recurring_ical_events.of(cal).between(q_start, q_end):
         if str(ev.get("STATUS", "")).upper() == "CANCELLED":
             continue
-        name = str(ev.get("SUMMARY", ""))
+        name = str(ev.get("SUMMARY", "")).strip()
+        # HP が書く予約の数の予定（名前の頭が【予約】）は、休み・イベントの判断の前に捨てる（HP発_069）
+        if is_reservation(name):
+            continue
         s = ev.get("DTSTART")
         if s is None:
             continue
