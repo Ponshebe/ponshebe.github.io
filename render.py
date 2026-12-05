@@ -5,7 +5,7 @@
 
 - 日曜・祝日は赤、土曜は青緑、平日は灰色（オーナーの Canva の配色に合わせる）
 - 休みの日は赤い丸で囲む
-- イベントの日は、緑の線の☆を数字の上に重ねる。角の先が赤い丸と同じ大きさ（休みでイベントの日は、赤い丸と☆の両方。2026-12-05 オーナー）
+- イベントの日は、緑の☆（中は透ける緑・ふちは緑の線）を数字に重ね、数字は太字。角の先が赤い丸と同じ大きさ（休みでイベントの日は、赤い丸と☆の両方。2026-12-05 オーナー）
 - イベントのある月だけ、下の説明に「☆はイベント」を足す
 - 祝日は日本の祝日を自動で判定する
 """
@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
 FONT_LIGHT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Light.ttc"
 FONT_DEMI = "/usr/share/fonts/opentype/noto/NotoSansCJK-DemiLight.ttc"
+FONT_BOLD = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 
 W = H = 1080
 RED = (224, 80, 80)
@@ -41,14 +42,24 @@ def center_text(d, xy, text, f, fill):
     d.text((x, y), text, font=f, fill=fill, anchor="mm")
 
 
-def star(d, cx, cy, r, color=GREEN, width=4):
-    """緑の線でかいた五つの角の星（中は塗らない）。角の先が半径 r の円に届く。"""
+def star_points(cx, cy, r):
     pts = []
     for i in range(10):
         a = -math.pi / 2 + i * math.pi / 5
         rr = r if i % 2 == 0 else r * 0.42
         pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
-    d.line(pts + [pts[0], pts[1]], fill=color, width=width, joint="curve")
+    return pts
+
+
+def stars_layer(size, centers, r, width=4, fill_alpha=90):
+    """緑の☆（中は透ける緑・ふちは緑の線）を、透明の層にまとめて描く。数字はこの上に描く。"""
+    layer = Image.new("RGBA", size, (0, 0, 0, 0))
+    ld = ImageDraw.Draw(layer)
+    for cx, cy in centers:
+        pts = star_points(cx, cy, r)
+        ld.polygon(pts, fill=GREEN + (fill_alpha,))
+        ld.line(pts + [pts[0], pts[1]], fill=GREEN + (255,), width=width, joint="curve")
+    return layer
 
 
 def make_background(bg_path):
@@ -109,25 +120,30 @@ def render(year, month, closed, bg_path=None, out="out.png", events=None):
     cal = calendar.Calendar(firstweekday=6)  # 日曜はじまり
     weeks = cal.monthdayscalendar(year, month)
     step = 107 if len(weeks) <= 5 else 92
-    f_day = font(FONT, 50)
+    f_day, f_day_bold = font(FONT, 50), font(FONT_BOLD, 50)
+    cells = []
     for r, week in enumerate(weeks):
         y = 430 + r * step
         for c, day in enumerate(week):
-            if not day:
-                continue
-            date = dt.date(year, month, day)
-            if c == 0 or date in jp_hol:
-                col = RED
-            elif c == 6:
-                col = TEAL
-            else:
-                col = GRAY
-            center_text(d, (COL_X[c], y), str(day), f_day, col)
-            if day in closed:
-                rad = 44
-                d.ellipse((COL_X[c] - rad, y - rad, COL_X[c] + rad, y + rad), outline=RED, width=4)
-            if day in events:
-                star(d, COL_X[c], y, 44)  # 数字の上に重ねる。赤い丸（半径44）と同じ大きさ
+            if day:
+                cells.append((day, c, y))
+    # イベントの日の☆を先に描き（中は透ける緑）、数字をその上に描く。赤い丸（半径44）と同じ大きさ
+    star_centers = [(COL_X[c], y) for day, c, y in cells if day in events]
+    if star_centers:
+        img = Image.alpha_composite(img, stars_layer(img.size, star_centers, 44))
+        d = ImageDraw.Draw(img)
+    for day, c, y in cells:
+        date = dt.date(year, month, day)
+        if c == 0 or date in jp_hol:
+            col = RED
+        elif c == 6:
+            col = TEAL
+        else:
+            col = GRAY
+        center_text(d, (COL_X[c], y), str(day), f_day_bold if day in events else f_day, col)
+        if day in closed:
+            rad = 44
+            d.ellipse((COL_X[c] - rad, y - rad, COL_X[c] + rad, y + rad), outline=RED, width=4)
 
     # 凡例（イベントのある月だけ「☆はイベント」を足す）
     if events:
@@ -136,7 +152,8 @@ def render(year, month, closed, bg_path=None, out="out.png", events=None):
         d.ellipse((lx - 26, ly - 26, lx + 26, ly + 26), outline=RED, width=4)
         d.text((lx + 36, ly), "は休みます", font=f_leg, fill=GRAY, anchor="lm")
         sx = 640
-        star(d, sx, ly, 26)
+        img = Image.alpha_composite(img, stars_layer(img.size, [(sx, ly)], 26, width=3))
+        d = ImageDraw.Draw(img)
         d.text((sx + 36, ly), "はイベント", font=f_leg, fill=GRAY, anchor="lm")
     else:
         lx, ly = 510, 958
