@@ -5,7 +5,7 @@
 
 - 日曜・祝日は赤、土曜は青緑、平日は灰色（オーナーの Canva の配色に合わせる）
 - 休みの日は赤い丸で囲む
-- イベントの日は、数字の右上に緑の☆（休みでイベントの日は、赤い丸と☆の両方。2026-12-05 HP発_067）
+- イベントの日は、緑の線の☆を数字の上に重ねる。角の先が赤い丸と同じ大きさ（休みでイベントの日は、赤い丸と☆の両方。2026-12-05 オーナー）
 - イベントのある月だけ、下の説明に「☆はイベント」を足す
 - 祝日は日本の祝日を自動で判定する
 """
@@ -41,14 +41,14 @@ def center_text(d, xy, text, f, fill):
     d.text((x, y), text, font=f, fill=fill, anchor="mm")
 
 
-def star(d, cx, cy, r, fill=GREEN):
-    """塗りつぶした五つの角の星。白いふちで、背景や赤い丸の上でも見えるようにする。"""
+def star(d, cx, cy, r, color=GREEN, width=4):
+    """緑の線でかいた五つの角の星（中は塗らない）。角の先が半径 r の円に届く。"""
     pts = []
     for i in range(10):
         a = -math.pi / 2 + i * math.pi / 5
-        rr = r if i % 2 == 0 else r * 0.45
+        rr = r if i % 2 == 0 else r * 0.42
         pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
-    d.polygon(pts, fill=fill, outline=WHITE, width=3)
+    d.line(pts + [pts[0], pts[1]], fill=color, width=width, joint="curve")
 
 
 def make_background(bg_path):
@@ -127,7 +127,7 @@ def render(year, month, closed, bg_path=None, out="out.png", events=None):
                 rad = 44
                 d.ellipse((COL_X[c] - rad, y - rad, COL_X[c] + rad, y + rad), outline=RED, width=4)
             if day in events:
-                star(d, COL_X[c] + 42, y - 24, 20)
+                star(d, COL_X[c], y, 44)  # 数字の上に重ねる。赤い丸（半径44）と同じ大きさ
 
     # 凡例（イベントのある月だけ「☆はイベント」を足す）
     if events:
@@ -136,7 +136,7 @@ def render(year, month, closed, bg_path=None, out="out.png", events=None):
         d.ellipse((lx - 26, ly - 26, lx + 26, ly + 26), outline=RED, width=4)
         d.text((lx + 36, ly), "は休みます", font=f_leg, fill=GRAY, anchor="lm")
         sx = 640
-        star(d, sx, ly - 2, 26)
+        star(d, sx, ly, 26)
         d.text((sx + 36, ly), "はイベント", font=f_leg, fill=GRAY, anchor="lm")
     else:
         lx, ly = 510, 958
