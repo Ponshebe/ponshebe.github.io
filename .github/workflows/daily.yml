@@ -1,0 +1,34 @@
+name: 営業日カレンダー（毎日の読み直し）
+
+# 毎日 1 回、今月〜再来月の休み・イベントを読み、days.json を新しくする。
+# 画像がある月で変わっていたら作り直して Discord に送る（HP発_067）。
+on:
+  schedule:
+    - cron: '23 5 * * *'   # 毎日 14:23（日本時間）。20日 13:14 の作成のあと
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: calendar
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk fonts-noto-cjk-extra
+      - run: pip install pillow holidays requests icalendar recurring-ical-events
+      - run: python make_month.py
+        env:
+          MODE: daily
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          GCAL_ICS_URL: ${{ secrets.GCAL_ICS_URL }}
+          CALENDAR_SOURCE: ${{ vars.CALENDAR_SOURCE }}
+      - run: |
+          git config user.name "ponshebe-calendar"
+          git config user.email "actions@users.noreply.github.com"
+          git add days.json 状態 できた画像
+          git diff --cached --quiet || (git commit -m "営業日の一覧を新しくした" && git push)

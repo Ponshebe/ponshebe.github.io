@@ -16,20 +16,27 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: calendar
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk fonts-noto-cjk-extra
-      - run: pip install pillow holidays requests
+      - run: pip install pillow holidays requests icalendar recurring-ical-events
       - run: python make_month.py
         env:
+          MODE: month
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          GCAL_ICS_URL: ${{ secrets.GCAL_ICS_URL }}
+          CALENDAR_SOURCE: ${{ vars.CALENDAR_SOURCE }}
           TARGET: ${{ github.event.inputs.target }}
           FORCE: ${{ github.event.inputs.force }}
       - run: |
           git config user.name "ponshebe-calendar"
           git config user.email "actions@users.noreply.github.com"
-          git add できた画像
+          git add できた画像 状態
           git diff --cached --quiet || (git commit -m "営業日カレンダーを作成" && git push)

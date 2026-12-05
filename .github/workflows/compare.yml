@@ -1,0 +1,22 @@
+name: 営業日カレンダー（切り替えの前の比べ）
+
+# Google カレンダーから読んだ休みと、今の決まりの休みを比べ、見本の画像と一緒に Discord に送る。
+# 何も保存しない。オーナーが Actions の画面から手で動かす（または M が頼まれて動かす）。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk fonts-noto-cjk-extra
+      - run: pip install pillow holidays requests icalendar recurring-ical-events
+      - run: python make_month.py
+        env:
+          MODE: compare
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          GCAL_ICS_URL: ${{ secrets.GCAL_ICS_URL }}
