@@ -27,7 +27,7 @@
   <footer>大阪・心斎橋　酒肆ポンシェビ</footer>
 </main>
 <script>
-// 日本時間で「今月」「来月」を出す。「再来月」は毎月20日から出す（絵は15日に作り Discord で確かめ、出すのは20日。オーナー 12/7）。画像が無い月は出さない。
+// 日本時間で「今月」「来月」を出す。「再来月」は毎月20日から出す（20日に作って載せる。オーナー 12/7）。画像が無い月は出さない。
 (async () => {
   const p = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo', year:'numeric', month:'numeric', day:'numeric'}).formatToParts(new Date());
   let y = +p.find(x=>x.type==='year').value, m = +p.find(x=>x.type==='month').value, dd = +p.find(x=>x.type==='day').value;

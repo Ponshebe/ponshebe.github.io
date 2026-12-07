@@ -1,7 +1,7 @@
 """営業日カレンダーを作る（GitHub Actions から動く）。
 
 動き方（MODE）
-- month（毎月15日）：翌々月の画像を作り、Discord に送る。できた画像/ に同じ月があれば作らない。
+- month（毎月20日）：翌々月の画像を作り、Discord に送る。できた画像/ に同じ月があれば作らない。
 - daily（毎日）：今月〜再来月の休み・イベントを読み、
     ① 公開の日付の一覧 days.json を新しくする（HP が読む。日付だけ。HP発_067 の 6）
     ② すでに画像がある月で、休み・イベントが変わったら、その月の画像を作り直して Discord に送る
@@ -274,7 +274,7 @@ def run_daily():
         st["months"][key] = new
         path = image_path(y, m)
         if not os.path.exists(path):
-            continue  # まだ作っていない月（15日に作る）
+            continue  # まだ作っていない月（20日に作る）
         if old is None and not switched:
             continue  # 初めて記録する月は、今の画像を正しいものとして扱う
         if old is not None and old == new:
