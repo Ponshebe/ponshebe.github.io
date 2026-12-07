@@ -53,10 +53,13 @@ def month_end(y, m):
 
 
 def window():
-    """今月の1日〜再来月の末日。"""
+    """今月の1日〜「今日＋60日」を含む月の末日。ただし再来月の末日より短くしない。
+    HP は今日から50日先まで予約を受けるので、days.json の to は今日＋60日以上にする（HP発_072）。"""
     t = today()
     y2, m2 = add_months(t.year, t.month, 2)
-    return dt.date(t.year, t.month, 1), month_end(y2, m2)
+    far = t + dt.timedelta(days=60)
+    end = max(month_end(y2, m2), month_end(far.year, far.month))
+    return dt.date(t.year, t.month, 1), end
 
 
 def months_in(start, end):
